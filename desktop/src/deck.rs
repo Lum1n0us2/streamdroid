@@ -9,6 +9,12 @@ pub struct Deck {
     pub bg: String,
     pub gap: i32,
     pub radius: i32,
+    // Seconds after a matched app closes before returning to the first page (0 = never).
+    #[serde(default = "default_return_delay")]
+    pub return_delay: u32,
+}
+fn default_return_delay() -> u32 {
+    5
 }
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(deny_unknown_fields)]
@@ -112,9 +118,10 @@ impl Deck {
         if !color(&self.bg)
             || !(0..=24).contains(&self.gap)
             || !(0..=42).contains(&self.radius)
+            || self.return_delay > 120
             || !(1..=16).contains(&self.pages.len())
         {
-            return Err(invalid("덱 설정을 확인해 주세요."));
+            return Err(invalid("Revisa la configuración del deck."));
         }
         let mut ids = HashSet::new();
         for page in &self.pages {
@@ -125,7 +132,7 @@ impl Deck {
                 || page.app.len() > 180
                 || page.items.len() > 100
             {
-                return Err(invalid("페이지 이름이나 항목 수를 확인해 주세요."));
+                return Err(invalid("Revisa el nombre de la página o el número de elementos."));
             }
             for t in &page.items {
                 if !id(&t.id)
@@ -139,30 +146,30 @@ impl Deck {
                     || !(0..=1000 - t.w).contains(&t.x)
                     || !(0..=600 - t.h).contains(&t.y)
                 {
-                    return Err(invalid("버튼 위치나 크기가 범위를 벗어났습니다."));
+                    return Err(invalid("La posición o el tamaño del botón está fuera de rango."));
                 }
                 if !matches!(t.fit.as_str(), "" | "cover" | "contain" | "fill") {
-                    return Err(invalid("미디어 맞춤 설정을 확인해 주세요."));
+                    return Err(invalid("Revisa el ajuste de la imagen multimedia."));
                 }
                 if !t.image.is_empty()
                     && !(t.kind == "photo" && crate::media::valid(&t.image))
                     && (!t.image.starts_with("data:image/jpeg;base64,")
                         || t.image.len() > 1_500_000)
                 {
-                    return Err(invalid("이미지를 다시 선택해 주세요."));
+                    return Err(invalid("Vuelve a elegir la imagen."));
                 }
                 match (&*t.kind, &t.action) {
                     ("button", Some(a)) => a
                         .validate()
                         .map_err(|e| invalid(format!("{} · {} · {}", page.name, t.label, e)))?,
                     ("clock" | "media" | "photo" | "cpu" | "gpu" | "ram" | "tabs", None) => (),
-                    _ => return Err(invalid("지원하지 않는 버튼 또는 위젯입니다.")),
+                    _ => return Err(invalid("Botón o widget no compatible.")),
                 }
             }
         }
         if serde_json::to_vec(self)?.len() > 5_000_000 {
             return Err(invalid(
-                "덱 설정이 5 MB를 넘었습니다. 아이콘이나 기존 사진을 줄여 주세요.",
+                "La configuración del deck supera los 5 MB. Reduce los iconos o las fotos existentes.",
             ));
         }
         Ok(())
@@ -237,16 +244,16 @@ mod tests {
             );
         }
         for (x, y, label) in [
-            (670, 120, "이전 곡"),
-            (780, 120, "재생 / 정지"),
-            (890, 120, "다음 곡"),
-            (340, 360, "유튜브"),
-            (450, 360, "설정"),
-            (560, 360, "화면 캡처"),
-            (340, 480, "Steam 상점"),
-            (450, 480, "Discord 웹"),
+            (670, 120, "Anterior"),
+            (780, 120, "Reproducir / Pausar"),
+            (890, 120, "Siguiente"),
+            (340, 360, "YouTube"),
+            (450, 360, "Ajustes"),
+            (560, 360, "Captura de pantalla"),
+            (340, 480, "Tienda de Steam"),
+            (450, 480, "Discord Web"),
             (560, 480, "ChatGPT"),
-            (670, 480, "페이지"),
+            (670, 480, "Páginas"),
         ] {
             assert!(items
                 .iter()
@@ -277,6 +284,9 @@ mod tests {
         assert!(d.validate().is_err());
         d.pages[0].items.pop();
         d.pages[0].items[0].x = i32::MAX;
+        assert!(d.validate().is_err());
+        d.pages[0].items[0].x = 0;
+        d.return_delay = 121;
         assert!(d.validate().is_err());
     }
     #[test]

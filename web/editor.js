@@ -1,7 +1,14 @@
 'use strict';
 const box=$('#canvas'), modal=$('#modal'), dialog=$('#dialogBody'), panel=$('#panel');
 // Preserve the original wire kinds, including decks created by 0.1.0.
-const kinds={button:['버튼','SquareMousePointer'],clock:['시계','Clock'],media:['재생 제어','Music2'],photo:['미디어','Video'],cpu:['CPU','Cpu'],gpu:['GPU','ChartNoAxesColumn'],ram:['RAM','MemoryStick'],tabs:['페이지 탭','PanelsTopLeft']};
+const kindIcons={button:'SquareMousePointer',clock:'Clock',media:'Music2',photo:'Video',cpu:'Cpu',gpu:'ChartNoAxesColumn',ram:'RAM',tabs:'PanelsTopLeft'};
+const kinds={},actionNames={},mediaNames={};
+function localize(){
+  for(const [kind,g] of Object.entries(kindIcons))kinds[kind]=[I18n.t('kind.'+kind),g];
+  for(const kind of ['hotkey','launch','open','media','text','key','mouse','sequence','phone_app'])actionNames[kind]=I18n.t('action.'+kind);
+  for(const key of ['play_pause','previous','next','stop','volume_up','volume_down','mute'])mediaNames[key]=I18n.t('media.'+key);
+}
+localize();
 function migrateLabels(d){
   for(const page of d.pages)for(const t of page.items){
     if(t.kind==='photo'&&t.label==='사진')t.label='미디어';
@@ -9,8 +16,6 @@ function migrateLabels(d){
   }
   return d;
 }
-const actionNames={hotkey:'단축키',launch:'프로그램 실행',open:'URL · 파일 · 폴더',media:'미디어 제어',text:'텍스트 입력',key:'키 반복',mouse:'마우스',sequence:'연속 동작'};
-const mediaNames={play_pause:'재생 / 일시정지',previous:'이전 곡',next:'다음 곡',stop:'정지',volume_up:'음량 높이기',volume_down:'음량 낮추기',mute:'음소거'};
 let deck,rev,page,selected,baseline,stats={},startup,mode='',snap=true,preview=false,drag,latest={},saving=false;
 const undo=[],redo=[];
 const uid=()=>crypto.randomUUID();
@@ -35,7 +40,7 @@ async function api(path,data){
   if(!r.ok){
     const message=await r.text();let reason;
     try{reason=JSON.parse(message).error}catch{}
-    throw Error(reason||(r.status===403?'PC 프로그램이 다시 시작됐습니다. 새로고침하세요.':'요청을 처리할 수 없습니다. 항목과 파일 크기를 확인하세요.'));
+    throw Error(reason||I18n.t(r.status===403?'editor.restarted':'editor.requestFailed'));
   }
   return r.json();
 }
@@ -48,7 +53,7 @@ function checkpoint(){
 function refreshState(){
   $('#undo').disabled=!undo.length||preview;
   $('#redo').disabled=!redo.length||preview;
-  $('#saved').textContent=baseline===JSON.stringify(deck)?'저장됨':'저장되지 않은 변경';
+  $('#saved').textContent=I18n.t(baseline===JSON.stringify(deck)?'header.saved':'header.unsaved');
   $('#save').disabled=saving;
 }
 function restore(s){
@@ -69,7 +74,7 @@ async function save(){
   try{
     const res=await api('save',{deck,rev});
     rev=res.rev;baseline=data;
-    toast(latest.online?'휴대폰에 적용했습니다':'덱을 저장했습니다');
+    toast(I18n.t(latest.online?'toast.savedPhone':'toast.savedDeck'));
   }catch(e){error(e.message)}finally{saving=false;refreshState()}
 }
 bind('save',save);
@@ -84,6 +89,7 @@ new ResizeObserver(fit).observe($('#stage'));
 function switchTo(p){page=p;selected=null;draw()}
 function draw(){
   fit();
+  syncPreviewButton();
   const nav=$('#pages');nav.textContent='';
   deck.pages.forEach((p,i)=>{
     const b=btn(p.name,i===0?'Home':'PanelsTopLeft',()=>switchTo(p),'action');
@@ -92,12 +98,12 @@ function draw(){
   });
   $('#rename').replaceChildren(el('span','',page.name),icon('ChevronDown'));
   $('#hint').lastChild.textContent=page.items.length
-    ?(preview?'화면 확인용 · PC 동작은 실행되지 않습니다':'끌어서 이동 · 모서리로 크기 조절')
-    :(preview?'휴대폰에서는 좌우로 밀어 페이지 전환':'항목 추가에서 버튼이나 위젯을 선택하세요');
+    ?I18n.t(preview?'main.previewHint':'main.defaultHint')
+    :I18n.t(preview?'main.emptyPreviewHint':'main.emptyHint');
   drawCanvas();layers();inspect();refreshState();
 }
 function drawCanvas(){
-  renderDeck(box,deck,page,{stats,edit:preview?null:editable,page:switchTo,press:(t)=>toast(t.label+' · 미리보기')});
+  renderDeck(box,deck,page,{stats,edit:preview?null:editable,page:switchTo,press:(t)=>toast(I18n.t('toast.preview',{label:t.label}))});
 }
 function layers(){
   const list=$('#list'),scroll=list.scrollTop;
@@ -184,15 +190,17 @@ function release(e){
 window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);
 bind('snap',()=>{$('#snap').setAttribute('aria-pressed',snap=!snap)});
 bind('expand',()=>{const full=document.body.classList.toggle('full');$('#expand').replaceChildren(icon(full?'Minimize':'Maximize'))});
+function syncPreviewButton(){
+  $('#preview').replaceChildren(icon(preview?'Pencil':'Eye'),el('span','',I18n.t(preview?'editor.editMode':'editor.previewMode')));
+}
 function togglePreview(){
   selected=null;preview=!preview;
   $('#preview').setAttribute('aria-pressed',preview);
-  $('#preview').replaceChildren(icon(preview?'Pencil':'Eye'),preview?'편집으로':'미리보기');
   draw();
 }
 bind('preview',togglePreview);
 function add(t){
-  if(page.items.length>=100)return error('페이지당 최대 100개까지 배치할 수 있습니다.');
+  if(page.items.length>=100)return error(I18n.t('editor.maxItemsPerPage'));
   if(preview)togglePreview();
   checkpoint();
   let found=false;
@@ -205,7 +213,7 @@ function add(t){
   }
   if(!found){
     t.x=Math.round((1000-t.w)/2);t.y=Math.round((600-t.h)/2);
-    toast('빈 공간이 없어 중앙에 추가했습니다');
+    toast(I18n.t('editor.noSpace'));
   }
   page.items.push(t);selected=t;draw();
 }
@@ -213,7 +221,7 @@ for(const [kind,[label,g]] of Object.entries(kinds)){
   $('#add').append(btn(label,g,()=>{
     const large=['photo','media','clock'].includes(kind);
     const t={id:uid(),kind,label,icon:g,w:large||kind==='tabs'?330:110,h:large?200:120,color:kind==='clock'?'#384583':kind==='photo'?'#573875':'#282b3b',tint:kind==='tabs'?'#6957df':'#c9c1ff',image:''};
-    if(kind==='button'){t.label='새 버튼';t.action={kind:'hotkey',keys:['ctrl','s']}}
+    if(kind==='button'){t.label=I18n.t('editor.newButton');t.action={kind:'hotkey',keys:['ctrl','s']}}
     add(t);
   },'action'));
 }
@@ -223,8 +231,8 @@ function remove(){
   checkpoint();const old=undo.at(-1);
   page.items.splice(page.items.indexOf(selected),1);selected=null;draw();
   const after=JSON.stringify(deck);
-  toast('항목을 삭제했습니다',()=>{
-    if(JSON.stringify(deck)!==after){error('이후 편집은 Ctrl+Z로 되돌리세요.');return false}
+  toast(I18n.t('editor.itemDeleted'),()=>{
+    if(JSON.stringify(deck)!==after){error(I18n.t('editor.undoLater'));return false}
     checkpoint();restore(old);return true;
   });
 }
@@ -286,9 +294,9 @@ function range(parent,name,prop,max){
 }
 const maxMediaSize=100*1024*1024;
 async function uploadMedia(file){
-  if(!file.size||file.size>maxMediaSize)throw Error('파일당 최대 100 MB까지 지원합니다.');
+  if(!file.size||file.size>maxMediaSize)throw Error(I18n.t('editor.maxFileSize'));
   const res=await fetch('/api/media',{method:'POST',headers:{'X-StreamDroid':$('meta[name=session]').content,'Content-Type':'application/octet-stream'},body:file});
-  if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||'미디어를 저장할 수 없습니다.');
+  if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||I18n.t('editor.cannotSaveMedia'));
   return (await res.json()).id;
 }
 async function mediaPicker(t){
@@ -296,14 +304,14 @@ async function mediaPicker(t){
   input.onchange=async()=>{
     const file=input.files[0];if(!file)return;
     const label=$('#pickMedia span');
-    if(label)label.textContent='불러오는 중…';
+    if(label)label.textContent=I18n.t('editor.loading');
     const video=/\.(mp4|webm)$/i.test(file.name);
     const test=el(video?'video':'img'), url=URL.createObjectURL(file);
     try{
-      if(file.size>maxMediaSize)throw Error('파일당 최대 100 MB까지 지원합니다.');
+      if(file.size>maxMediaSize)throw Error(I18n.t('editor.maxFileSize'));
       await new Promise((resolve,reject)=>{
         test[video?'onloadeddata':'onload']=resolve;
-        test.onerror=()=>reject(Error(video?'재생할 수 없는 동영상입니다. H.264 MP4 또는 WebM으로 시도하세요.':'지원하는 이미지 파일을 선택하세요.'));
+        test.onerror=()=>reject(Error(I18n.t(video?'editor.videoUnsupported':'editor.imageUnsupported')));
         if(video){test.muted=true;test.preload='auto'}
         test.src=url;
       });
@@ -314,7 +322,7 @@ async function mediaPicker(t){
     finally{
       test.onerror=null;test.removeAttribute('src');if(video)test.load();
       URL.revokeObjectURL(url);
-      if(label)label.textContent='미디어 선택';
+      if(label)label.textContent=I18n.t('media.choose');
     }
   };
   input.click();
@@ -330,21 +338,21 @@ function imagePicker(t){
       const ctx=cv.getContext('2d');
       ctx.fillStyle=t.color;ctx.fillRect(0,0,cv.width,cv.height);ctx.drawImage(bmp,0,0,cv.width,cv.height);bmp.close();
       checkpoint();t.image=cv.toDataURL('image/jpeg',.86);draw();
-    }catch{error('지원하는 이미지 파일을 선택하세요.')}
+    }catch{error(I18n.t('editor.imageUnsupported'))}
   };
   f.click();
 }
 function chooseAction(kind){
-  return {hotkey:{kind,keys:['ctrl','s']},key:{kind,key:'enter',repeat:1},text:{kind,text:''},open:{kind,target:'https://'},launch:{kind,path:'',args:[]},media:{kind,key:'play_pause'},mouse:{kind,action:'click',x:0,y:0,dy:1},sequence:{kind,steps:[{kind:'hotkey',keys:['ctrl','c']},{kind:'hotkey',keys:['ctrl','v'],delayMs:200}]}}[kind];
+  return {hotkey:{kind,keys:['ctrl','s']},key:{kind,key:'enter',repeat:1},text:{kind,text:''},open:{kind,target:'https://'},launch:{kind,path:'',args:[]},media:{kind,key:'play_pause'},mouse:{kind,action:'click',x:0,y:0,dy:1},sequence:{kind,steps:[{kind:'hotkey',keys:['ctrl','c']},{kind:'hotkey',keys:['ctrl','v'],delayMs:200}]},phone_app:{kind,package:''}}[kind];
 }
 
 function actionEditor(t){
-  const s=section('실행 동작'),a=t.action;
-  field(s,'종류',a.kind,kind=>{t.action=chooseAction(kind);inspect()},'select',actionNames);
+  const s=section(I18n.t('action.section')),a=t.action;
+  field(s,I18n.t('action.type'),a.kind,kind=>{t.action=chooseAction(kind);inspect()},'select',actionNames);
   if(a.kind==='hotkey'){
     const name=k=>({meta:'Win',ctrl:'Ctrl',alt:'Alt',shift:'Shift'}[k]||k.toUpperCase());
     const desc=()=>a.keys.map(name).join(' + ');
-    const input=field(s,'키 조합',desc(),v=>{a.keys=v.toLowerCase().split('+').map(x=>x.trim().replace(/^win$/,'meta')).filter(Boolean)});
+    const input=field(s,I18n.t('action.keys'),desc(),v=>{a.keys=v.toLowerCase().split('+').map(x=>x.trim().replace(/^win$/,'meta')).filter(Boolean)});
     input.onkeydown=e=>{
       if(['Control','Shift','Meta','Alt','Tab'].includes(e.key))return;
       if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey)return;
@@ -353,78 +361,81 @@ function actionEditor(t){
       a.keys=[e.ctrlKey&&'ctrl',e.altKey&&'alt',e.shiftKey&&'shift',e.metaKey&&'meta',k].filter(Boolean);
       input.value=desc();refreshState();
     };
-    s.append(el('p','help','키 조합을 누르거나 Win + Shift + S처럼 입력하세요.'));
+    s.append(el('p','help',I18n.t('action.keysHelp')));
   }
-  if(a.kind==='open')field(s,'URL 또는 전체 경로',a.target,v=>a.target=v);
+  if(a.kind==='open')field(s,I18n.t('action.urlPath'),a.target,v=>a.target=v);
+  if(a.kind==='phone_app')field(s,I18n.t('action.phonePackage'),a.package||'',v=>a.package=v.trim()).placeholder='com.spotify.music';
   if(a.kind==='launch'){
-    field(s,'실행 파일 경로',a.path,v=>a.path=v.trim().replace(/^"|"$/g,'')).placeholder='C:\\Windows\\System32\\calc.exe';
-    field(s,'실행 인수 · 한 줄에 하나',(a.args||[]).join('\n'),v=>a.args=v?v.split('\n'):[],'textarea');
+    field(s,I18n.t('action.execPath'),a.path,v=>a.path=v.trim().replace(/^"|"$/g,'')).placeholder='C:\\Windows\\System32\\calc.exe';
+    field(s,I18n.t('action.args'),(a.args||[]).join('\n'),v=>a.args=v?v.split('\n'):[],'textarea');
   }
-  if(a.kind==='media')field(s,'미디어 키',a.key,v=>a.key=v,'select',mediaNames);
-  if(a.kind==='text')field(s,'입력할 문구',a.text,v=>a.text=v,'textarea');
+  if(a.kind==='media')field(s,I18n.t('action.mediaKey'),a.key,v=>a.key=v,'select',mediaNames);
+  if(a.kind==='text')field(s,I18n.t('action.textToType'),a.text,v=>a.text=v,'textarea');
   if(a.kind==='key'){
-    field(s,'키 이름',a.key,v=>a.key=v.toLowerCase());
-    field(s,'반복 횟수',a.repeat,v=>a.repeat=clamp(v,1,100),'number');
+    field(s,I18n.t('action.keyName'),a.key,v=>a.key=v.toLowerCase());
+    field(s,I18n.t('action.repeat'),a.repeat,v=>a.repeat=clamp(v,1,100),'number');
   }
   if(a.kind==='mouse'){
-    field(s,'마우스 동작',a.action,v=>{a.action=v;inspect()},'select',{click:'왼쪽 클릭',right_click:'오른쪽 클릭',move:'포인터 이동',scroll:'스크롤'});
-    for(const k of a.action==='move'?['x','y']:a.action==='scroll'?['dy']:[])field(s,k==='dy'?'스크롤 양':k.toUpperCase(),a[k]||0,v=>a[k]=v,'number');
+    field(s,I18n.t('action.mouseAction'),a.action,v=>{a.action=v;inspect()},'select',{click:I18n.t('mouse.click'),right_click:I18n.t('mouse.rightClick'),move:I18n.t('mouse.move'),scroll:I18n.t('mouse.scroll')});
+    for(const k of a.action==='move'?['x','y']:a.action==='scroll'?['dy']:[])field(s,k==='dy'?I18n.t('action.scrollAmount'):k.toUpperCase(),a[k]||0,v=>a[k]=v,'number');
   }
   if(a.kind==='sequence'){
-    const area=field(s,'순서 · JSON 배열',typeof a.steps==='string'?a.steps:JSON.stringify(a.steps,null,2),v=>{
+    const area=field(s,I18n.t('action.sequence'),typeof a.steps==='string'?a.steps:JSON.stringify(a.steps,null,2),v=>{
       try{a.steps=JSON.parse(v);area.style.borderColor=''}catch{a.steps=v;area.style.borderColor='var(--danger)'}
     },'textarea');area.rows=8;
-    s.append(el('p','help','delayMs로 각 동작 앞의 대기 시간(ms)을 지정합니다. 명령 실행은 지원하지 않습니다.'));
+    s.append(el('p','help',I18n.t('action.sequenceHelp')));
   }
 }
 function inspect(){
   panel.textContent='';
   const t=selected;
   $('#unselect').hidden=!t;
-  $('#inspectTitle').textContent=t?kinds[t.kind][0]+' 속성':'덱 설정';
+  $('#inspectTitle').textContent=t?I18n.t('props.kindProperties',{kind:kinds[t.kind][0]}):I18n.t('props.deckSettings');
   $('#dimensions').textContent='1000 × 600';
   if(!t){
-    let s=section('레이아웃');
-    field(s,'배경색',deck.bg,x=>{deck.bg=x;drawCanvas()},'color');
-    range(s,'버튼 간격','gap',24);
-    range(s,'모서리 둥글기','radius',42);
-    s=section('현재 페이지');
-    bar(s,btn('페이지 설정','SlidersHorizontal',pageSettings));
-    s.append(el('p','help',page.app?'자동 전환 · '+page.app:'실행 중인 앱에 맞춰 휴대폰 페이지를 자동으로 전환할 수 있습니다.'));
-    s=section('편집 단축키');
-    for(const [key,label] of [['방향키','1 단위 이동'],['Shift + 방향키','10 단위 이동'],['Alt + 드래그','격자 무시'],['Ctrl + D','선택 항목 복제'],['Delete','선택 항목 삭제'],['Ctrl + S','저장 및 적용']]){
+    let s=section(I18n.t('layout.section'));
+    field(s,I18n.t('layout.background'),deck.bg,x=>{deck.bg=x;drawCanvas()},'color');
+    range(s,I18n.t('layout.gap'),'gap',24);
+    range(s,I18n.t('layout.radius'),'radius',42);
+    const rd=field(s,I18n.t('layout.returnDelay'),deck.return_delay??5,x=>{deck.return_delay=clamp(Math.round(x)||0,0,120);refreshState()},'number');
+    rd.min=0;rd.max=120;
+    s=section(I18n.t('page.current'));
+    bar(s,btn(I18n.t('page.settings'),'SlidersHorizontal',pageSettings));
+    s.append(el('p','help',page.app?I18n.t('page.autoSwitchOn',{app:page.app}):I18n.t('page.autoSwitchHelp')));
+    s=section(I18n.t('shortcuts.section'));
+    for(const [key,label] of [[I18n.t('shortcuts.arrows'),I18n.t('shortcuts.arrowsDesc')],[I18n.t('shortcuts.shiftArrows'),I18n.t('shortcuts.shiftArrowsDesc')],[I18n.t('shortcuts.altDrag'),I18n.t('shortcuts.altDragDesc')],['Ctrl + D',I18n.t('shortcuts.duplicate')],['Delete',I18n.t('shortcuts.delete')],['Ctrl + S',I18n.t('shortcuts.save')]]){
       const d=el('div','row help');d.append(el('span','',label),el('b','',key));s.append(d);
     }
     return;
   }
   let s=section('');
-  field(s,t.kind==='button'||['cpu','gpu','ram'].includes(t.kind)?'버튼 이름':'레이어 이름',t.label,x=>{t.label=x;drawCanvas();layers()}).maxLength=48;
-  s=section('위치와 크기');
+  field(s,t.kind==='button'||['cpu','gpu','ram'].includes(t.kind)?I18n.t('props.buttonName'):I18n.t('props.layerName'),t.label,x=>{t.label=x;drawCanvas();layers()}).maxLength=48;
+  s=section(I18n.t('props.positionSize'));
   for(const [k1,k2] of [['x','y'],['w','h']]){
     const pair=fields(s);
     for(const k of [k1,k2]){
-      const i=field(pair,({x:'X',y:'Y',w:'너비',h:'높이'})[k],t[k],x=>{t[k]=x;keep(t);box.reflow();updateCoords()},'number');
+      const i=field(pair,({x:'X',y:'Y',w:I18n.t('props.width'),h:I18n.t('props.height')})[k],t[k],x=>{t[k]=x;keep(t);box.reflow();updateCoords()},'number');
       i.id='pos-'+k;i.min=['x','y'].includes(k)?0:40;i.max=['x','w'].includes(k)?1000:600;
     }
   }
   updateCoords();
   if(t.kind==='button')actionEditor(t);
   if(t.kind==='photo'){
-    s=section('미디어 파일');
-    const pick=btn(t.image?'미디어 교체':'미디어 선택','Upload',()=>mediaPicker(t));pick.id='pickMedia';
-    const clear=btn('미디어 지우기','X',()=>{checkpoint();t.image='';draw()},'square');
+    s=section(I18n.t('media.section'));
+    const pick=btn(I18n.t(t.image?'media.replace':'media.choose'),'Upload',()=>mediaPicker(t));pick.id='pickMedia';
+    const clear=btn(I18n.t('media.remove'),'X',()=>{checkpoint();t.image='';draw()},'square');
     clear.hidden=!t.image;bar(s,pick,clear);
-    s.append(el('p','help','JPG · PNG · GIF · WebP(움직이는 이미지 포함) · MP4 · WebM / 최대 100 MB'));
+    s.append(el('p','help',I18n.t('media.formats')));
     if(t.image){
       const format=t.image.startsWith('asset:')?t.image.split('.').pop().toUpperCase():'JPG';
-      const mode=el('p','help',format+(['MP4','WEBM'].includes(format)?' · 음소거 반복 재생':''));
+      const mode=el('p','help',format+(['MP4','WEBM'].includes(format)?' · '+I18n.t('media.mutedLoop'):''));
       mode.style.marginBottom='12px';s.append(mode);
-      field(s,'화면 맞춤',t.fit||'cover',x=>{t.fit=x;drawCanvas()},'select',{cover:'가득 채우기',contain:'전체 보기',fill:'크기에 맞춰 늘이기'});
+      field(s,I18n.t('media.fit'),t.fit||'cover',x=>{t.fit=x;drawCanvas()},'select',{cover:I18n.t('fit.cover'),contain:I18n.t('fit.contain'),fill:I18n.t('fit.fill')});
     }
   }
-  s=section('스타일');
+  s=section(I18n.t('style.section'));
   const pair=fields(s);
-  for(const [k,name] of [['color','배경색'],['tint','강조색']]){
+  for(const [k,name] of [['color',I18n.t('style.background')],['tint',I18n.t('style.accent')]]){
     if(k==='tint'&&t.kind==='photo')continue;
     field(pair,name,t[k],x=>{t[k]=x;drawCanvas()},'color');
   }
@@ -436,8 +447,8 @@ function inspect(){
   s.append(palette);
   if(t.kind==='button'){
     const row=el('div','actionbar');row.style.marginTop='14px';
-    row.append(btn('아이콘 업로드','Image',()=>imagePicker(t)));
-    if(t.image)row.append(btn('지우기','X',()=>{checkpoint();t.image='';draw()},'square'));
+    row.append(btn(I18n.t('style.uploadIcon'),'Image',()=>imagePicker(t)));
+    if(t.image)row.append(btn(I18n.t('style.clear'),'X',()=>{checkpoint();t.image='';draw()},'square'));
     s.append(row);
   }
   if(t.kind==='button'){
@@ -448,10 +459,10 @@ function inspect(){
     }
     s.append(glyphs);
   }
-  s=section('레이어');
-  bar(s,btn('맨 앞으로','ArrowUpToLine',()=>order(true)),btn('맨 뒤로','ArrowDownToLine',()=>order(false)));
+  s=section(I18n.t('layer.section'));
+  bar(s,btn(I18n.t('layer.front'),'ArrowUpToLine',()=>order(true)),btn(I18n.t('layer.back'),'ArrowDownToLine',()=>order(false)));
   const more=el('div','actionbar');more.style.marginTop='8px';
-  more.append(btn('복제','Copy',duplicate),btn('삭제','Trash2',remove,'button danger'));s.append(more);
+  more.append(btn(I18n.t('layer.duplicate'),'Copy',duplicate),btn(I18n.t('layer.delete'),'Trash2',remove,'button danger'));s.append(more);
 }
 bind('unselect',()=>select(null));
 function openDialog(kind,title){
@@ -461,22 +472,22 @@ function openDialog(kind,title){
 bind('close',()=>modal.close());
 modal.onclose=()=>{if(mode==='pair')api('control',{op:'close'}).catch(()=>{});mode=''};
 function pageSettings(){
-  openDialog('page','페이지 설정');
-  const title=field(dialog,'페이지 이름',page.name);title.maxLength=22;
-  const app=field(dialog,'자동 전환할 프로그램',page.app||'');app.placeholder='예) steam.exe, game.exe';
-  dialog.append(el('p','', '앞에 열려 있는 프로그램의 파일 이름을 쉼표로 구분해 입력하세요. 비워두면 수동으로 전환합니다.'));
-  const del=btn('페이지 삭제','Trash2',()=>{
-    if(!confirm('이 페이지의 모든 항목을 삭제할까요?'))return;
+  openDialog('page',I18n.t('page.settings'));
+  const title=field(dialog,I18n.t('page.name'),page.name);title.maxLength=22;
+  const app=field(dialog,I18n.t('page.app'),page.app||'');app.placeholder=I18n.t('page.appPlaceholder');
+  dialog.append(el('p','', I18n.t('page.appHelp')));
+  const del=btn(I18n.t('page.delete'),'Trash2',()=>{
+    if(!confirm(I18n.t('page.deleteConfirm')))return;
     checkpoint();deck.pages.splice(deck.pages.indexOf(page),1);modal.close();switchTo(deck.pages[0]);
   },'button danger');del.disabled=deck.pages.length<2;
-  bar(dialog,del,btn('적용','Check',()=>{
-    if(!title.value.trim())return error('페이지 이름을 입력하세요.');
+  bar(dialog,del,btn(I18n.t('page.apply'),'Check',()=>{
+    if(!title.value.trim())return error(I18n.t('page.nameRequired'));
     checkpoint();page.name=title.value.trim();page.app=app.value.trim();modal.close();draw();
   },'button primary'));
 }
 bind('rename',pageSettings);
 bind('newPage',()=>{
-  if(deck.pages.length>=16)return error('최대 16개까지 추가할 수 있습니다.');
+  if(deck.pages.length>=16)return error(I18n.t('page.max'));
   checkpoint();
   let number=1;
   while(deck.pages.some(p=>p.name==='New '+number))number++;
@@ -531,19 +542,33 @@ async function readBackup(file){
   if(needed.size||end!==file.size)throw Error();
   return {deck:d,assets,offset};
 }
+function applyLanguage(lang){
+  if(!I18n.setLanguage(lang))return;
+  localize();
+  pendingKey='';
+  if(modal.open)modal.close();
+  draw();
+  poll();
+  $('#options').click();
+}
 bind('options',()=>{
-  openDialog('options','설정 및 백업');
-  const l=el('label','row','Windows 로그인 시 트레이에서 시작');
+  openDialog('options',I18n.t('header.options'));
+  const language=el('label','row',I18n.t('options.language'));
+  const select=el('select');
+  for(const code of I18n.supported)select.add(new Option(I18n.names[code],code,false,code===I18n.getLanguage()));
+  select.onchange=()=>applyLanguage(select.value);
+  language.append(select);dialog.append(language);
+  const l=el('label','row',I18n.t('options.startWithWindows'));
   const check=el('input');check.type='checkbox';check.checked=startup;
   check.onchange=async()=>{
     try{await api('control',{op:'startup',enabled:check.checked});startup=check.checked}
     catch(e){check.checked=startup;error(e.message)}
   };
   l.append(check);dialog.append(l);
-  bar(dialog,btn('백업 내보내기','FileDown',exportBackup),btn('백업 불러오기','FileUp',()=>$('#load').click()));
-  dialog.append(el('p','', '미디어가 있으면 원본을 담은 .streamdroid 파일로, 없으면 JSON으로 저장됩니다. 백업에는 실행 경로와 입력 문구가 포함됩니다. 신뢰하는 백업만 사용하세요.'));
-  dialog.append(btn('기본 배치 불러오기','RotateCcw',async()=>{
-    if(!confirm('전체 덱을 기본 배치로 바꿀까요? New 1에는 기본 항목이 있고 New 2와 New 3은 비어 있습니다. 저장해야 휴대폰에 적용됩니다.'))return;
+  bar(dialog,btn(I18n.t('options.exportBackup'),'FileDown',exportBackup),btn(I18n.t('options.importBackup'),'FileUp',()=>$('#load').click()));
+  dialog.append(el('p','', I18n.t('options.backupHelp')));
+  dialog.append(btn(I18n.t('options.loadDefault'),'RotateCcw',async()=>{
+    if(!confirm(I18n.t('options.loadDefaultConfirm')))return;
     try{
       const starter=await api('default');
       checkpoint();deck=starter;modal.close();switchTo(deck.pages[0]);
@@ -556,14 +581,14 @@ $('#load').onchange=async e=>{
   try{
     const {deck:d,assets,offset}=await readBackup(f);
     if(!Array.isArray(d.pages)||!d.pages.length||!d.pages.every(p=>Array.isArray(p.items)&&p.items.every(t=>Object.hasOwn(kinds,t.kind)&&typeof t.id==='string'&&typeof t.label==='string'&&(t.kind!=='button'||Object.hasOwn(actionNames,t.action.kind)))))throw Error();
-    if(!confirm('현재 편집 내용을 이 백업으로 바꿀까요? 저장하면 휴대폰에 적용됩니다.'))return;
+    if(!confirm(I18n.t('backup.replaceConfirm')))return;
     let pos=offset;
     for(const [id,size] of assets){
       if(await uploadMedia(f.slice(pos,pos+size))!==id)throw Error();
       pos+=size;
     }
     checkpoint();deck=migrateLabels(d);modal.close();switchTo(deck.pages[0]);
-  }catch{error('StreamDroid 백업 파일을 선택하세요.')}
+  }catch{error(I18n.t('backup.invalid'))}
 };
 
 
@@ -574,31 +599,31 @@ async function request(op,id){
 function pairView(){
   const {online,paired,remaining,pending,ips,listening}=latest;
   const key=JSON.stringify([online,paired,remaining>0,pending?.id,ips,listening]);
-  if(pendingKey===key){if($('#seconds'))$('#seconds').textContent=remaining+'초 남음';return}
+  if(pendingKey===key){if($('#seconds'))$('#seconds').textContent=I18n.t('pair.secondsLeft',{n:remaining});return}
   pendingKey=key;
   dialog.textContent='';
   if(!listening){
-    dialog.append(el('p','','휴대폰 연결 포트 48156을 열 수 없습니다. 다른 프로그램을 확인하고 다시 시작하세요.'));return;
+    dialog.append(el('p','',I18n.t('pair.portError')));return;
   }
   if(pending){
-    dialog.append(el('p','',pending.ip+'에서 연결을 요청했습니다. 두 화면의 코드가 일치할 때만 승인하세요.'),el('div','code',pending.code.slice(0,4)+' '+pending.code.slice(4)));
-    if(paired)dialog.append(el('p','','기존 휴대폰의 연결은 해제됩니다.'));
-    bar(dialog,btn('거절','X',()=>request('deny',pending.id)),btn('연결 승인','Check',async()=>{
+    dialog.append(el('p','',I18n.t('pair.request',{ip:pending.ip})),el('div','code',pending.code.slice(0,4)+' '+pending.code.slice(4)));
+    if(paired)dialog.append(el('p','',I18n.t('pair.replacesExisting')));
+    bar(dialog,btn(I18n.t('pair.deny'),'X',()=>request('deny',pending.id)),btn(I18n.t('pair.approve'),'Check',async()=>{
       await request('approve',pending.id);
     },'button primary'));
   }else if(remaining>0){
-    dialog.append(el('p','','1. 같은 네트워크의 휴대폰에서 StreamDroid를 여세요.'),el('p','','2. 아래 PC 주소 중 휴대폰과 같은 네트워크의 주소를 입력하세요.'),el('div','ip',ips.join('\n')||'네트워크 연결을 확인하세요.'),el('p','','3. 휴대폰과 PC의 코드를 비교하고 PC에서 승인하세요.'));
-    const n=el('p','',remaining+'초 남음');n.id='seconds';dialog.append(n);
+    dialog.append(el('p','',I18n.t('pair.step1')),el('p','',I18n.t('pair.step2')),el('div','ip',ips.join('\n')||I18n.t('pair.noNetwork')),el('p','',I18n.t('pair.step3')));
+    const n=el('p','',I18n.t('pair.secondsLeft',{n:remaining}));n.id='seconds';dialog.append(n);
   }else{
-    dialog.append(el('p','',online?'휴대폰에 연결되어 있습니다. 저장한 변경 사항은 바로 반영됩니다.':paired?'페어링된 휴대폰이 오프라인입니다. 휴대폰에서 앱을 열면 자동으로 연결됩니다.':'연결하려면 PC에서 연결 대기를 시작하세요.'));
-    if(paired)dialog.append(btn('연결 해제','X',async()=>{
-      if(confirm('현재 휴대폰의 PC 제어 권한을 해제할까요?'))await request('revoke');
+    dialog.append(el('p','',I18n.t(online?'pair.statusOnline':paired?'pair.statusOffline':'pair.statusIdle')));
+    if(paired)dialog.append(btn(I18n.t('pair.disconnect'),'X',async()=>{
+      if(confirm(I18n.t('pair.disconnectConfirm')))await request('revoke');
     },'button danger'));
-    dialog.append(btn(paired?'다른 휴대폰 연결':'연결 대기 시작','Smartphone',()=>request('arm'),'button primary'));
+    dialog.append(btn(I18n.t(paired?'pair.connectAnother':'pair.startWaiting'),'Smartphone',()=>request('arm'),'button primary'));
   }
 }
 bind('connect',async()=>{
-  pendingKey='';openDialog('pair','휴대폰 연결');
+  pendingKey='';openDialog('pair',I18n.t('header.connect'));
   if(!latest.paired&&!latest.remaining)await request('arm');else pairView();
 });
 let pollCounter=0;
@@ -609,10 +634,10 @@ async function poll(){
     if(turn!==pollCounter)return;
     const resized=data.aspect!==latest.aspect;
     latest=data;stats=data.stats;updateStats(box,stats);if(resized)fit();
-    $('#connect span').textContent=latest.online?'연결됨':latest.paired?'오프라인':'휴대폰 연결';
+    $('#connect span').textContent=I18n.t(latest.online?'header.connected':latest.paired?'header.offline':'header.connect');
     $('#connect').classList.toggle('online',latest.online);
     if(mode==='pair')pairView();
-  }catch{$('#connect span').textContent='PC 연결 끊김';$('#connect').classList.remove('online')}
+  }catch{$('#connect span').textContent=I18n.t('header.disconnected');$('#connect').classList.remove('online')}
 }
 async function start(){
   const data=await api('editor');

@@ -56,8 +56,8 @@ unsafe extern "system" fn callback(h: HWND, msg: u32, a: WPARAM, b: LPARAM) -> L
             }
             WM_RBUTTONUP => {
                 if let Ok(m) = CreatePopupMenu() {
-                    let _ = AppendMenuW(m, MF_STRING, 1, w!("편집기 열기"));
-                    let _ = AppendMenuW(m, MF_STRING, 2, w!("StreamDroid 종료"));
+                    let _ = AppendMenuW(m, MF_STRING, 1, w!("Abrir editor"));
+                    let _ = AppendMenuW(m, MF_STRING, 2, w!("Salir de StreamDroid"));
                     let mut pt = POINT::default();
                     let _ = GetCursorPos(&mut pt);
                     let _ = SetForegroundWindow(h);

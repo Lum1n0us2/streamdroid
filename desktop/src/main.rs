@@ -169,7 +169,7 @@ async fn save(State(app): State<App>, Json(data): Json<Save>) -> Response {
         return fail(e);
     }
     if !ok {
-        return fail("다른 창에서 저장했습니다. 백업 후 새로고침하세요.");
+        return fail("Se guardó en otra ventana. Haz una copia de seguridad y actualiza la página.");
     }
     Json(json!({"rev":data.rev+1})).into_response()
 }
@@ -185,7 +185,7 @@ async fn control(State(app): State<App>, Json(v): Json<Value>) -> Response {
         }
         "approve" | "deny" => {
             if p.remaining() == 0 || p.pending.is_none() || p.status()["id"] != v["id"] {
-                return fail("연결 요청이 만료되었습니다.");
+                return fail("La solicitud de conexión ha caducado.");
             }
             let req = p.pending.take().unwrap();
             let _ = req.reply.send(v["op"] == "approve");
@@ -202,7 +202,7 @@ async fn control(State(app): State<App>, Json(v): Json<Value>) -> Response {
                 return fail(e);
             }
         }
-        _ => return fail("올바르지 않은 요청입니다."),
+        _ => return fail("Solicitud no válida."),
     }
     Json(json!({"ok":true})).into_response()
 }

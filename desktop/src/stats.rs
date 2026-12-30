@@ -1,6 +1,10 @@
 use base64::Engine;
 use serde_json::{json, Value};
-use std::{collections::HashMap, mem::size_of, time::Duration};
+use std::{
+    collections::HashMap,
+    mem::size_of,
+    time::{Duration, Instant},
+};
 use windows::{
     core::{w, PCWSTR, PWSTR},
     Media::Control::*,
@@ -183,6 +187,8 @@ pub fn start(app: crate::App) {
     std::thread::spawn(move || {
         let mut prev = times();
         let gpu = Gpu::new();
+        let mut auto_page: Option<String> = None;
+        let mut unmatched_since: Option<Instant> = None;
         loop {
             let now = times();
             let cpu = prev.zip(now).and_then(|((i, t), (j, u))| {
@@ -194,7 +200,23 @@ pub fn start(app: crate::App) {
             });
             prev = now;
             let exe = foreground().unwrap_or_default();
-            let page = app.deck.borrow().1.automatic(&exe).map(str::to_owned);
+            let deck = app.deck.borrow();
+            let mut page = deck.1.automatic(&exe).map(str::to_owned);
+            if page.is_some() {
+                auto_page = page.clone();
+                unmatched_since = None;
+            } else if deck.1.return_delay > 0 {
+                let delay = deck.1.return_delay;
+                if auto_page.is_some() {
+                    let since = *unmatched_since.get_or_insert_with(Instant::now);
+                    if since.elapsed() >= Duration::from_secs(delay as u64) {
+                        page = deck.1.pages.first().map(|p| p.id.clone());
+                        auto_page = None;
+                        unmatched_since = None;
+                    }
+                }
+            }
+            drop(deck);
             app.stats.send_replace(json!({"type":"stats","cpu":cpu,"ram":ram(),"gpu":gpu.as_ref().and_then(Gpu::sample),"song":*rx.borrow(),"page":page}));
             std::thread::sleep(Duration::from_millis(1200));
         }

@@ -213,13 +213,17 @@ async fn session(app: App, accept: TlsAcceptor, sock: TcpStream, cert: String) -
                     };
                     let ok=if let Some(a)=action{
                         last_action=Instant::now();
-                        let lock=app.input.clone();
-                        if let Ok(permit)=lock.try_acquire_owned(){
-                            tokio::task::spawn_blocking(move||{
-                                let _permit=permit;
-                                actions::execute(&a,&mut None).is_ok()
-                            }).await.unwrap_or(false)
-                        }else{false}
+                        if let crate::actions::Action::PhoneApp{package}=&a{
+                            send(&mut w,&json!({"type":"openapp","package":package})).await.is_ok()
+                        }else{
+                            let lock=app.input.clone();
+                            if let Ok(permit)=lock.try_acquire_owned(){
+                                tokio::task::spawn_blocking(move||{
+                                    let _permit=permit;
+                                    actions::execute(&a,&mut None).is_ok()
+                                }).await.unwrap_or(false)
+                            }else{false}
+                        }
                     }else{false};
                     send(&mut w,&json!({"type":"ack","id":id,"ok":ok})).await?;
                 }

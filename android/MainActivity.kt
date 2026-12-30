@@ -2,6 +2,7 @@ package dev.streamdroid.pad
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Intent
 import android.os.Bundle
 import android.view.*
 import android.webkit.*
@@ -65,7 +66,7 @@ class MainActivity : Activity() {
                 val file = request.url.toString().removePrefix(ORIGIN)
                 if (file.startsWith("api/media/")) return mediaResponse(file.removePrefix("api/media/"))
                 val mime = when(file) {
-                    "icons.js","deck.js","phone.js" -> "text/javascript"
+                    "icons.js","deck.js","phone.js","i18n.js" -> "text/javascript"
                     "deck.css" -> "text/css"
                     "phone.html" -> "text/html"
                     else -> return WebResourceResponse("text/plain","UTF-8",null)
@@ -122,7 +123,7 @@ class MainActivity : Activity() {
     inner class Bridge {
         @JavascriptInterface fun pair(ip:String){
             if(ip.split('.').size!=4||ip.split('.').any { !it.matches(Regex("[0-9]{1,3}")) || it.toInt() !in 0..255 }){
-                message("setup","PC의 IPv4 주소를 확인하세요.");return
+                message("setup","Comprueba la dirección IPv4 del PC.");return
             }
             runOnUiThread { connect(ip,true) }
         }
@@ -137,6 +138,14 @@ class MainActivity : Activity() {
             runOnUiThread{stopLink();prefs.edit().clear().apply();message("setup")}
         }
         @JavascriptInterface fun exit(){runOnUiThread{finish()}}
+        @JavascriptInterface fun openApp(pkg:String){
+            runOnUiThread {
+                if(!pkg.matches(Regex("[A-Za-z][A-Za-z0-9_]*([.][A-Za-z][A-Za-z0-9_]*)+")))return@runOnUiThread
+                val intent=packageManager.getLaunchIntentForPackage(pkg)
+                    ?:Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg)
+                try{startActivity(intent)}catch(_:Exception){}
+            }
+        }
         @JavascriptInterface fun press(id:String,key:String,rev:Int){
             val s=socket ?: return
             if(!ready)return
@@ -273,10 +282,10 @@ class MainActivity : Activity() {
                                 }
                                 "denied","revoked" -> {
                                     if(type=="revoked")prefs.edit().clear().apply()
-                                    message("setup",if(type=="revoked")"PC에서 연결을 해제했습니다." else "PC에서 ‘휴대폰 연결’을 누르고 다시 시도하세요.",gen)
+                                    message("setup",if(type=="revoked")"El PC ha cancelado la conexión." else "Pulsa «Conectar teléfono» en el PC e inténtalo de nuevo.",gen)
                                     return@Thread
                                 }
-                                "deck","stats","ack" -> {
+                                "deck","stats","ack","openapp" -> {
                                     check(!initial)
                                     if(type=="deck"){updateMedia(msg.getJSONObject("deck"));ready=true}
                                     emit(msg,gen)
@@ -287,7 +296,7 @@ class MainActivity : Activity() {
                 }catch(e:Exception){
                     if(gen!=epoch.get())return@Thread
                     if(initial||e is SSLHandshakeException){
-                        message("setup",if(e is SSLHandshakeException)"PC 인증서를 확인할 수 없습니다. 다시 연결하세요." else "PC 주소와 네트워크, 연결 대기 상태를 확인하세요.",gen)
+                        message("setup",if(e is SSLHandshakeException)"No se pudo verificar el certificado del PC. Vuelve a conectarte." else "Comprueba la dirección del PC, la red y que en el PC se esté esperando la conexión.",gen)
                         return@Thread
                     }
                 }finally{if(gen==epoch.get()){ready=false;socket=null}}

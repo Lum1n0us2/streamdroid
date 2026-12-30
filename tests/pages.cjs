@@ -8,7 +8,7 @@ const deck=require('../desktop/default.json');
 (async()=>{
   const browser=await chromium.launch({channel:'msedge',headless:true});
   try{
-    const p=await browser.newPage({viewport:{width:859,height:419},hasTouch:true,reducedMotion:'reduce'});
+    const p=await browser.newPage({locale:'es-ES',viewport:{width:859,height:419},hasTouch:true,reducedMotion:'reduce'});
     const errors=[];
     p.on('pageerror',e=>errors.push(e.message));
     const folder=process.argv[2]||path.join(__dirname,'../web');
@@ -43,7 +43,7 @@ const deck=require('../desktop/default.json');
     assert.equal(await p.locator('#pad > *').count(),0);
     await swipe(200);
     await swipe(200);
-    await p.locator('.tile[data-kind=button]').getByText('재생 / 정지',{exact:true}).tap();
+    await p.locator('.tile[data-kind=button]').getByText('Reproducir / Pausar',{exact:true}).tap();
     const play=deck.pages[0].items.find(t=>t.action?.key==='play_pause');
     assert.deepEqual(await p.evaluate(()=>window.presses),[[play.id,'',7]]);
     assert.deepEqual(errors,[]);

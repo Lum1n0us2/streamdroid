@@ -13,8 +13,11 @@ main{margin:auto;width:min(100%,560px);display:flex;gap:36px;align-items:center}
 main>div{flex:1;min-width:0}
 h1{font-size:23px;letter-spacing:-.8px;margin:0}
 p{color:#bdc1d7;line-height:1.55;font-size:14px;margin:10px 0;word-break:keep-all}
-#setup button,input{width:100%;border-radius:10px;padding:11px 10px;border:1px solid #3a3d51;background:#222533}
+#setup button,input,select{width:100%;border-radius:10px;padding:11px 10px;border:1px solid #3a3d51;background:#222533;color:#f7f5ff;font:inherit}
 #setup button{margin-top:7px;font-weight:600}
+#langrow{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:13px;color:#bdc1d7}
+#langrow span{white-space:nowrap}
+#langrow select{flex:1;margin:0}
 #setup button.primary{background:#7564ed;border-color:transparent;color:white}
 #logo{display:grid;grid-template-columns:18px 18px;gap:4px;margin-bottom:13px}
 i{height:18px;background:#ad9eff;border-radius:4px}
@@ -28,14 +31,15 @@ i:nth-child(2),i:nth-child(3){background:white}
 <div id="pad" class="deck"></div>
 <div id="setup">
 <main>
-<div><div id="logo"><i></i><i></i><i></i><i></i></div><h1>StreamDroid</h1><p id="message">PC 편집기에서 ‘휴대폰 연결’을 누른 뒤 표시된 IP 주소를 입력하세요.</p></div>
+<div><div id="logo"><i></i><i></i><i></i><i></i></div><h1>StreamDroid</h1><p id="message" data-i18n="phone.intro">PC 편집기에서 ‘휴대폰 연결’을 누른 뒤 표시된 IP 주소를 입력하세요.</p></div>
 <div>
-<form id="pair"><input id="ip" inputmode="decimal" autocomplete="off" placeholder="192.168.0.12" aria-label="PC IPv4 주소" required><button class="primary">PC에 연결</button></form>
+<form id="pair"><input id="ip" inputmode="decimal" autocomplete="off" placeholder="192.168.0.12" aria-label="PC IPv4 주소" data-i18n-aria-label="phone.ipAria" required><button class="primary" data-i18n="phone.connect">PC에 연결</button></form>
 <div id="code" hidden></div>
-<button id="cancel" hidden>취소</button><button id="resume" class="primary" hidden>덱으로 돌아가기</button>
-<button id="forget" hidden>이 PC 연결 정보 지우기</button><button id="exit">앱 닫기</button>
+<button id="cancel" hidden data-i18n="phone.cancel">취소</button><button id="resume" class="primary" hidden data-i18n="phone.backToDeck">덱으로 돌아가기</button>
+<button id="forget" hidden data-i18n="phone.forget">이 PC 연결 정보 지우기</button><button id="exit" data-i18n="phone.exit">앱 닫기</button>
+<label id="langrow"><span data-i18n="options.language">언어</span><select id="lang"></select></label>
 </div></main>
 </div>
 <div id="note" role="status" hidden></div>
-<script src="icons.js"></script><script src="deck.js"></script><script src="phone.js"></script>
+<script src="icons.js"></script><script src="i18n.js"></script><script src="deck.js"></script><script src="phone.js"></script>
 </body></html>

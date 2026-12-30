@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="session" content="_LOCAL_KEY_">
-<title>StreamDroid · 덱 편집기</title>
+<title data-i18n="app.title">StreamDroid · 덱 편집기</title>
 <link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="deck.css">
@@ -14,48 +14,48 @@
 <body>
 <header>
   <div class="wordmark"><img src="logo.svg" width="29" height="29" alt="">StreamDroid</div>
-  <span class="divider"></span><span class="subtitle">덱 편집기</span>
-  <span id="dry" hidden>모의 실행</span><div class="spacer"></div>
+  <span class="divider"></span><span class="subtitle" data-i18n="header.subtitle">덱 편집기</span>
+  <span id="dry" hidden data-i18n="header.dryRun">모의 실행</span><div class="spacer"></div>
   <span id="saved"></span>
-  <button id="theme" class="square" title="화면 테마" data-icon="Sun"></button>
-  <button id="options" class="square" title="설정 및 백업" data-icon="Settings"></button>
-  <button id="connect" class="button" data-icon="Smartphone"><span>휴대폰 연결</span></button>
-  <button id="save" class="button primary" data-icon="Save">저장</button>
+  <button id="theme" class="square" title="화면 테마" data-i18n-title="header.theme" data-icon="Sun"></button>
+  <button id="options" class="square" title="설정 및 백업" data-i18n-title="header.options" data-icon="Settings"></button>
+  <button id="connect" class="button" data-icon="Smartphone"><span data-i18n="header.connect">휴대폰 연결</span></button>
+  <button id="save" class="button primary" data-icon="Save"><span data-i18n="header.save">저장</span></button>
 </header>
 <main>
 <aside class="library">
   <section>
-    <div class="row"><h2>페이지</h2><button class="square" id="newPage" title="페이지 추가" data-icon="Plus"></button></div>
+    <div class="row"><h2 data-i18n="sidebar.pages">페이지</h2><button class="square" id="newPage" title="페이지 추가" data-i18n-title="sidebar.addPage" data-icon="Plus"></button></div>
     <nav id="pages"></nav>
   </section>
   <section>
-    <h2>항목 추가</h2>
+    <h2 data-i18n="sidebar.addItems">항목 추가</h2>
     <div id="add"></div>
   </section>
-  <section id="layers"><div class="row"><h2>레이어</h2><small id="count"></small></div><div id="list"></div></section>
+  <section id="layers"><div class="row"><h2 data-i18n="sidebar.layers">레이어</h2><small id="count"></small></div><div id="list"></div></section>
 </aside>
 <div class="work">
   <div class="toolbar">
-    <button id="rename" class="title" title="페이지 설정"></button><div class="spacer"></div>
-    <button class="square" id="undo" title="실행 취소 (Ctrl+Z)" data-icon="Undo2"></button>
-    <button class="square" id="redo" title="다시 실행 (Ctrl+Y)" data-icon="Redo2"></button>
+    <button id="rename" class="title" title="페이지 설정" data-i18n-title="page.settings"></button><div class="spacer"></div>
+    <button class="square" id="undo" title="실행 취소 (Ctrl+Z)" data-i18n-title="header.undo" data-icon="Undo2"></button>
+    <button class="square" id="redo" title="다시 실행 (Ctrl+Y)" data-i18n-title="header.redo" data-icon="Redo2"></button>
     <span class="divider"></span>
-    <button class="toggle" id="snap" aria-pressed="true" data-icon="Grid3x3">격자 맞춤</button>
-    <button class="toggle" id="preview" data-icon="Eye">미리보기</button>
+    <button class="toggle" id="snap" aria-pressed="true" data-icon="Grid3x3"><span data-i18n="header.snap">격자 맞춤</span></button>
+    <button class="toggle" id="preview" data-icon="Eye"><span data-i18n="header.preview">미리보기</span></button>
   </div>
   <div class="stage" id="stage">
     <div class="frame"><div id="canvas" class="deck"></div></div>
   </div>
-  <div class="foot"><span data-icon="Move" id="hint">끌어서 이동 · 모서리로 크기 조절</span><div class="spacer"></div><span id="dimensions">1000 × 600</span><button class="square" id="expand" data-icon="Maximize" title="크게 보기"></button></div>
+  <div class="foot"><span data-icon="Move" id="hint"><span>끌어서 이동 · 모서리로 크기 조절</span></span><div class="spacer"></div><span id="dimensions">1000 × 600</span><button class="square" id="expand" data-icon="Maximize" title="크게 보기" data-i18n-title="header.expand"></button></div>
 </div>
 <aside class="properties">
-  <div class="row prop-title"><h2 id="inspectTitle">속성</h2><button id="unselect" class="square" data-icon="X" title="선택 해제"></button></div>
+  <div class="row prop-title"><h2 id="inspectTitle">속성</h2><button id="unselect" class="square" data-icon="X" title="선택 해제" data-i18n-title="main.deselect"></button></div>
   <div id="panel"></div>
 </aside>
 </main>
-<dialog id="modal"><div class="row"><h1></h1><button class="square" id="close" title="닫기" data-icon="X"></button></div><div id="dialogBody"></div></dialog>
-<div class="ux u435"><section class="u435-rg" aria-label="알림"></section></div>
+<dialog id="modal"><div class="row"><h1></h1><button class="square" id="close" title="닫기" data-i18n-title="main.close" data-icon="X"></button></div><div id="dialogBody"></div></dialog>
+<div class="ux u435"><section class="u435-rg" aria-label="알림" data-i18n-aria-label="main.notifications"></section></div>
 <div id="error" role="alert" hidden></div>
 <input hidden type="file" id="load" accept=".streamdroid,.json,application/json">
-<script src="icons.js"></script><script src="deck.js"></script><script src="toast.js"></script><script src="editor.js"></script>
+<script src="icons.js"></script><script src="i18n.js"></script><script src="deck.js"></script><script src="toast.js"></script><script src="editor.js"></script>
 </body></html>

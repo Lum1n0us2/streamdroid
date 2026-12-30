@@ -4,7 +4,9 @@
   var root = document.querySelector('.u435');
   var tr = document.querySelector('#save'), rg = root.querySelector('.u435-rg');
   var rm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var T = { saved: '변경 사항을 저장했어요', undone: '되돌렸어요', undo: '실행 취소', close: '알림 닫기' };
+  function texts() {
+    return { saved: I18n.t('toast.saved'), undone: I18n.t('toast.undone'), undo: I18n.t('toast.undo'), close: I18n.t('toast.close') };
+  }
   var H = 56, GAP = 8, LIFE = 4500, MAX = 3;
   var toasts = [], open = false, paused = false;
 
@@ -34,6 +36,7 @@
     timer(t);
   }
   function make(animate,message,undo) {
+    var T = texts();
     var el = document.createElement('div');
     el.className = 'u435-t';
     el.setAttribute('role', 'status');

@@ -17,7 +17,7 @@ function Confirm-BuildStep { if($LASTEXITCODE -ne 0){throw "Android build failed
 Push-Location $PSScriptRoot
 try {
     New-Item -ItemType Directory -Force build/assets,../dist | Out-Null
-    foreach($name in 'deck.css','deck.js','icons.js','phone.html','phone.js'){
+    foreach($name in 'deck.css','deck.js','icons.js','i18n.js','phone.html','phone.js'){
         Copy-Item "../web/$name" "build/assets/$name" -Force
     }
     & $java -cp "$KotlinLib/*" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -jvm-target 1.8 -cp "$platform;$kotlin" -d build/app.jar MainActivity.kt

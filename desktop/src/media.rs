@@ -68,7 +68,7 @@ pub fn check_files(deck: &crate::deck::Deck) -> io::Result<()> {
     {
         if !path(name).is_some_and(|p| p.is_file()) {
             return Err(invalid(
-                "미디어 파일이 없습니다. 파일을 다시 선택해 주세요.",
+                "No se encuentra el archivo multimedia. Vuelve a elegirlo.",
             ));
         }
     }
@@ -76,7 +76,7 @@ pub fn check_files(deck: &crate::deck::Deck) -> io::Result<()> {
 }
 fn persist(bytes: Bytes) -> io::Result<String> {
     let ext = detect(&bytes)
-        .ok_or_else(|| invalid("JPG, PNG, GIF, WebP, MP4, WebM 파일을 선택하세요."))?;
+        .ok_or_else(|| invalid("Elige un archivo JPG, PNG, GIF, WebP, MP4 o WebM."))?;
     let name = format!("{}.{ext}", digest(&bytes));
     let dest = path(&name).unwrap();
     fs::create_dir_all(dest.parent().unwrap())?;
@@ -92,7 +92,7 @@ pub async fn upload(bytes: Bytes) -> Response {
     match tokio::task::spawn_blocking(move || persist(bytes)).await {
         Ok(Ok(name)) => Json(json!({"id":name})).into_response(),
         Ok(Err(e)) => fail(e),
-        Err(_) => fail("미디어를 저장할 수 없습니다."),
+        Err(_) => fail("No se pudo guardar el archivo multimedia."),
     }
 }
 pub async fn get_file(Path(name): Path<String>) -> Response {

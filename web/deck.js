@@ -78,10 +78,10 @@ function place(node,t,box) {
 const mediaPattern=/^[a-f0-9]{64}\.(jpg|png|webp|gif|mp4|webm)$/;
 const activeMedia=new Map();
 async function mediaBlob(id){
-  if(!mediaPattern.test(id))throw Error('잘못된 미디어 주소입니다.');
+  if(!mediaPattern.test(id))throw Error(I18n.t('media.badAddress'));
   const session=$('meta[name=session]');
   const res=await fetch('/api/media/'+id,{headers:session?{'X-StreamDroid':session.content}:{}});
-  if(!res.ok)throw Error('미디어 파일을 불러오지 못했습니다.');
+  if(!res.ok)throw Error(I18n.t('media.fileLoadFailed'));
   return res.blob();
 }
 function releaseMedia(box,keep){
@@ -99,7 +99,7 @@ async function renderMedia(f,t) {
     const picture=img(t.image,'cover');picture.style.objectFit=t.fit||'cover';f.append(picture);return;
   }
   const id=t.image.slice(6), video=/\.(mp4|webm)$/.test(id);
-  const status=el('span','media-status','불러오는 중…');
+  const status=el('span','media-status',I18n.t('editor.loading'));
   f.append(status);
   let entry=activeMedia.get(id);
   if(!entry){
@@ -110,7 +110,7 @@ async function renderMedia(f,t) {
   }
   function fail(){
     if(!f.isConnected)return;
-    status.textContent=video?'동영상을 재생할 수 없습니다':'미디어를 불러올 수 없습니다';
+    status.textContent=video?I18n.t('media.videoPlayFailed'):I18n.t('media.mediaLoadFailed');
     status.hidden=false;
   }
   try{
@@ -164,7 +164,7 @@ function renderDeck(box,deck,page,handlers={}) {
       const song=el('div','song'),meta=el('div','metadata'),bar=el('div','transport');
       meta.append(el('div','song-title'),el('div','artist'));
       song.append(el('div','art'),meta);
-      [['previous','SkipBack','이전 곡'],['play_pause','Play','재생 / 일시정지'],['next','SkipForward','다음 곡']].forEach(([key,g,title])=>{
+      [['previous','SkipBack',I18n.t('media.previous')],['play_pause','Play',I18n.t('media.play_pause')],['next','SkipForward',I18n.t('media.next')]].forEach(([key,g,title])=>{
         const b=el('button');b.append(icon(g));b.setAttribute('aria-label',title);b.dataset.key=key;
         if(handlers.edit)b.tabIndex=-1;
         b.onclick=()=>handlers.press(t,key);bar.append(b);
@@ -192,7 +192,7 @@ function renderDeck(box,deck,page,handlers={}) {
 }
 function tickClock(){
   const d=new Date();
-  document.querySelectorAll('.clock-date').forEach(n=>n.textContent=(d.getMonth()+1)+'월 '+d.getDate()+'일 '+'일월화수목금토'[d.getDay()]+'요일');
+  document.querySelectorAll('.clock-date').forEach(n=>n.textContent=I18n.formatDate(d));
   document.querySelectorAll('.clock-time').forEach(n=>n.textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'));
 }
 setInterval(tickClock,1000);
@@ -204,8 +204,8 @@ function updateStats(box,stats){
   });
   box.querySelectorAll('.song').forEach(n=>{
     const s=stats.song||{},art=$('.art',n);
-    $('.song-title',n).textContent=s.title||'재생 중인 미디어 없음';
-    $('.artist',n).textContent=s.artist||'Windows 미디어';
+    $('.song-title',n).textContent=s.title||I18n.t('media.nothingPlaying');
+    $('.artist',n).textContent=s.artist||I18n.t('media.windowsMedia');
     if(art.srcKey!==s.cover||!art.firstChild){art.srcKey=s.cover;art.textContent='';art.append(s.cover?img(s.cover,''):icon('Music'))}
     const b=$('[data-key=play_pause]',n.parentNode),name=s.playing?'Pause':'Play';
     if(b.dataset.icon!==name){b.dataset.icon=name;b.textContent='';b.append(icon(name))}

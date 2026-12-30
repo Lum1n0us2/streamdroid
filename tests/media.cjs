@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
   const dir = process.argv[2];
   const browser = await chromium.launch({channel:'msedge',headless:true});
   try {
-    const page = await browser.newPage({viewport:{width:1440,height:900}});
+    const page = await browser.newPage({locale:'es-ES',viewport:{width:1440,height:900}});
     const errors = [];
     page.on('pageerror',e=>errors.push(e.message));
     page.setDefaultTimeout(12000);
@@ -41,12 +41,12 @@ const assert = require('node:assert/strict');
       console.log('PASS upload, identity and render',ext);
     }
     await page.click('#save');
-    await page.waitForFunction(()=>document.querySelector('#saved').textContent==='저장됨');
+    await page.waitForFunction(()=>document.querySelector('#saved').textContent==='Guardado');
     await page.reload();await page.waitForSelector('video.cover');
     await page.waitForFunction(()=>[...document.querySelectorAll('video.cover')].every(v=>v.currentTime>0));
     await page.click('#options');
     const download=page.waitForEvent('download');
-    await page.getByText('백업 내보내기').click();
+    await page.getByText('Exportar copia de seguridad').click();
     const backup=await download;
     assert.equal(backup.suggestedFilename(),'backup.streamdroid');
     const before=await page.evaluate(()=>JSON.stringify(deck));
